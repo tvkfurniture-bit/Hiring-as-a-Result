@@ -119,6 +119,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     }
   };
 
+  const handleDownloadInvoice = async (inv: Invoice) => {
+    try {
+      const f = await api.downloadFile('INVOICE', inv.invoiceId);
+      triggerBase64Download(f.fileName, f.mimeType, f.base64Data);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Unable to download invoice PDF.');
+    }
+  };
+
   const handleIssueHireInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hireInvJob) return;
@@ -476,10 +485,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                   <button
                                     type="button"
                                     className="btn btn-secondary btn-sm"
-                                    onClick={async () => {
-                                      const f = await api.downloadFile('INVOICE', inv.invoiceId);
-                                      triggerBase64Download(f.fileName, f.mimeType, f.base64Data);
-                                    }}
+                                    onClick={() => handleDownloadInvoice(inv)}
                                   >
                                     <Download size={13} /> PDF
                                   </button>
