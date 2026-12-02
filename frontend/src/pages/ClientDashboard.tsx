@@ -32,13 +32,17 @@ import {
   triggerBase64Download
 } from '../utils/formatters';
 
-type ClientTab = 'overview' | 'new-role' | 'shortlist' | 'billing' | 'referrals' | 'profile';
+export type ClientTab = 'overview' | 'new-role' | 'shortlist' | 'billing' | 'referrals' | 'profile';
 
-export const ClientDashboard: React.FC = () => {
+interface ClientDashboardProps {
+  initialTab?: ClientTab;
+}
+
+export const ClientDashboard: React.FC<ClientDashboardProps> = ({ initialTab = 'overview' }) => {
   const { user, company, packages, settings, showToast, refreshUser } = useAuth();
   const currency = settings.CURRENCY || 'USD';
 
-  const [tab, setTab] = useState<ClientTab>('overview');
+  const [tab, setTab] = useState<ClientTab>(initialTab);
   const [loading, setLoading] = useState(true);
   const [jobs, setJobs] = useState<JobListItem[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -89,6 +93,10 @@ export const ClientDashboard: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     if (packages.length > 0 && !packageId) {
@@ -303,6 +311,16 @@ export const ClientDashboard: React.FC = () => {
       showToast('error', err instanceof Error ? err.message : 'Failed to save profile.');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleCopyReferral = async () => {
+    if (!referralUrl) return;
+    try {
+      await navigator.clipboard.writeText(referralUrl);
+      showToast('success', 'Referral link copied!');
+    } catch {
+      showToast('info', referralUrl);
     }
   };
 
@@ -573,7 +591,7 @@ export const ClientDashboard: React.FC = () => {
                 <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <input id="job-pub" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
                   <label htmlFor="job-pub" style={{ fontSize: '0.88rem' }}>
-                    Allow listing on our public Open Roles portal to attract direct applicants (recommended).
+                    Request public listing on Open Roles portal once Admin reviews &amp; activates the role.
                   </label>
                 </div>
 
@@ -729,9 +747,18 @@ export const ClientDashboard: React.FC = () => {
           {tab === 'billing' && (
             <div>
               <h2 style={{ marginBottom: 6 }}>Invoices &amp; Settlement Ledger</h2>
-              <p style={{ fontSize: '0.9rem', marginBottom: 18 }}>
+              <p style={{ fontSize: '0.9rem', marginBottom: 16 }}>
                 Invoices are generated deterministically per delivered shortlist or confirmed hire.
               </p>
+
+              {settings.PAYMENT_INSTRUCTIONS && (
+                <div className="alert alert-info" style={{ marginBottom: 18 }}>
+                  <div>
+                    <strong>Settlement Instructions:</strong>
+                    <div style={{ marginTop: 4 }}>{settings.PAYMENT_INSTRUCTIONS}</div>
+                  </div>
+                </div>
+              )}
 
               {invoices.length === 0 ? (
                 <EmptyState
@@ -806,14 +833,7 @@ export const ClientDashboard: React.FC = () => {
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
                   <input readOnly className="form-input mono" style={{ flex: 1, minWidth: 240 }} value={referralUrl} />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(referralUrl);
-                      showToast('success', 'Referral link copied!');
-                    }}
-                  >
+                  <button type="button" className="btn btn-primary" onClick={handleCopyReferral}>
                     <Copy size={15} /> Copy Link
                   </button>
                 </div>
