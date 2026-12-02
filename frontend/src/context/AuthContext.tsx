@@ -86,7 +86,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await api.publicBootstrap();
       setPackages(data.packages || []);
-      setSettings({ ...DEFAULT_PUBLIC_SETTINGS, ...(data.settings || {}) });
+      setSettings((prev) => ({
+        ...DEFAULT_PUBLIC_SETTINGS,
+        ...(data.settings || {}),
+        PAYMENT_INSTRUCTIONS: prev.PAYMENT_INSTRUCTIONS
+      }));
       setOpenJobs(data.openJobs || []);
       setBackendConfigured(true);
       setBackendError(null);
@@ -106,6 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       setCompany(null);
       setNotifications([]);
+      setSettings((prev) => ({ ...prev, PAYMENT_INSTRUCTIONS: undefined }));
       return;
     }
     try {
@@ -113,11 +118,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(data.user);
       setCompany(data.company);
       setNotifications(data.notifications || []);
+      const pi = (data as { paymentInstructions?: string }).paymentInstructions;
+      if (pi) {
+        setSettings((prev) => ({ ...prev, PAYMENT_INSTRUCTIONS: pi }));
+      }
     } catch {
       clearStoredToken();
       setUser(null);
       setCompany(null);
       setNotifications([]);
+      setSettings((prev) => ({ ...prev, PAYMENT_INSTRUCTIONS: undefined }));
     }
   }, []);
 
@@ -149,6 +159,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.user);
       setCompany(res.company);
       setNotifications(res.notifications || []);
+      const pi = (res as { paymentInstructions?: string }).paymentInstructions;
+      if (pi) {
+        setSettings((prev) => ({ ...prev, PAYMENT_INSTRUCTIONS: pi }));
+      }
       showToast('success', `Welcome back, ${res.user.fullName}`);
       return res.user;
     },
@@ -186,6 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       setCompany(null);
       setNotifications([]);
+      setSettings((prev) => ({ ...prev, PAYMENT_INSTRUCTIONS: undefined }));
       showToast('info', 'Signed out successfully.');
     }
   }, [showToast]);
