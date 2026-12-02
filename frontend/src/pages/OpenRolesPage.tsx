@@ -156,7 +156,7 @@ export const OpenRolesPage: React.FC = () => {
         {/* Search & Filters */}
         <div className="card" style={{ marginBottom: 24, padding: 16 }}>
           <div className="grid grid-3" style={{ gap: 12, alignItems: 'center' }}>
-            <div style={{ position: 'relative', gridColumn: 'span 2' }}>
+            <div className="col-span-2" style={{ position: 'relative' }}>
               <Search
                 size={16}
                 color="#64748B"
