@@ -131,6 +131,16 @@ export const ValidatorWorkbench: React.FC = () => {
     }
   }, [selectedJobId, loadJobDetail]);
 
+  const copyText = async (label: string, value: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      showToast('info', `Copied ${label}`);
+    } catch {
+      showToast('info', value);
+    }
+  };
+
   const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) {
@@ -303,7 +313,7 @@ export const ValidatorWorkbench: React.FC = () => {
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <select
             className="form-select"
-            style={{ minWidth: 280 }}
+            style={{ minWidth: 260 }}
             value={selectedJobId}
             onChange={(e) => setSelectedJobId(e.target.value)}
             aria-label="Select assigned role"
@@ -378,7 +388,7 @@ export const ValidatorWorkbench: React.FC = () => {
             </div>
           </div>
 
-          {/* AI Rubric & Sourcing Kit + Talent Pool Resurfacing */}
+          {/* AI Rubric & Full Sourcing Kit + Talent Pool Resurfacing */}
           <div className="grid grid-2" style={{ marginBottom: 20 }}>
             <div className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -413,22 +423,50 @@ export const ValidatorWorkbench: React.FC = () => {
                 </div>
               ))}
 
-              {sourcingParsed.sourcingKit?.linkedinXray && (
-                <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                  <div className="form-label" style={{ fontSize: '0.78rem' }}>LinkedIn X-Ray Query</div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input readOnly className="form-input mono" style={{ fontSize: '0.78rem' }} value={sourcingParsed.sourcingKit.linkedinXray} />
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        navigator.clipboard.writeText(sourcingParsed.sourcingKit?.linkedinXray || '');
-                        showToast('info', 'Copied Boolean query');
-                      }}
-                    >
-                      <Copy size={13} />
-                    </button>
-                  </div>
+              {sourcingParsed.sourcingKit && (
+                <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)', display: 'grid', gap: 10 }}>
+                  {[
+                    { label: 'LinkedIn X-Ray Query', val: sourcingParsed.sourcingKit.linkedinXray },
+                    { label: 'GitHub Search Query', val: sourcingParsed.sourcingKit.githubSearch },
+                    { label: 'General Boolean String', val: sourcingParsed.sourcingKit.generalBoolean }
+                  ]
+                    .filter((item) => Boolean(item.val))
+                    .map((item) => (
+                      <div key={item.label}>
+                        <div className="form-label" style={{ fontSize: '0.76rem', marginBottom: 4 }}>{item.label}</div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <input readOnly className="form-input mono" style={{ fontSize: '0.77rem' }} value={item.val || ''} />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => copyText(item.label, item.val || '')}
+                          >
+                            <Copy size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                  {sourcingParsed.sourcingKit.outreachTemplate && (
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <span className="form-label" style={{ fontSize: '0.76rem', margin: 0 }}>Outreach Template</span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => copyText('Outreach Template', sourcingParsed.sourcingKit?.outreachTemplate || '')}
+                        >
+                          <Copy size={12} /> Copy
+                        </button>
+                      </div>
+                      <textarea
+                        readOnly
+                        className="form-textarea"
+                        style={{ minHeight: 74, fontSize: '0.8rem' }}
+                        value={sourcingParsed.sourcingKit.outreachTemplate}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
