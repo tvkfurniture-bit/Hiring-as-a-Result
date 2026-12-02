@@ -4,12 +4,56 @@ import { ROUTES } from './config/constants';
 import { useAuth } from './context/AuthContext';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { AuthPages } from './pages/AuthPages';
-import { ClientDashboard } from './pages/ClientDashboard';
+import { ClientDashboard, ClientTab } from './pages/ClientDashboard';
 import { HomePage } from './pages/HomePage';
 import { InfoPages } from './pages/InfoPages';
 import { OpenRolesPage } from './pages/OpenRolesPage';
 import { ServicesPricingPage } from './pages/ServicesPricingPage';
 import { ValidatorWorkbench } from './pages/ValidatorWorkbench';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  message: string;
+}
+
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, ErrorBoundaryState> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(err: Error): ErrorBoundaryState {
+    return { hasError: true, message: err?.message || 'Unexpected rendering error.' };
+  }
+
+  componentDidCatch(error: Error): void {
+    console.error('Application ErrorBoundary:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="container section">
+          <div className="card" style={{ maxWidth: 560, margin: '0 auto', textAlign: 'center' }}>
+            <h2>Something Went Wrong</h2>
+            <p style={{ color: 'var(--muted)' }}>{this.state.message}</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                this.setState({ hasError: false, message: '' });
+                window.location.hash = `#${ROUTES.HOME}`;
+              }}
+            >
+              Return to Home
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function parseHashRoute(): string {
   const raw = window.location.hash || `#${ROUTES.HOME}`;
@@ -17,6 +61,15 @@ function parseHashRoute(): string {
   const qIdx = withoutHash.indexOf('?');
   const path = qIdx !== -1 ? withoutHash.slice(0, qIdx) : withoutHash;
   return path || ROUTES.HOME;
+}
+
+function resolveClientTab(route: string): ClientTab {
+  if (route === '/client/billing') return 'billing';
+  if (route === '/client/referrals') return 'referrals';
+  if (route === '/client/shortlist') return 'shortlist';
+  if (route === '/client/new-role') return 'new-role';
+  if (route === '/client/profile') return 'profile';
+  return 'overview';
 }
 
 export const App: React.FC = () => {
@@ -42,14 +95,43 @@ export const App: React.FC = () => {
     setRoute(parseHashRoute());
   }, []);
 
+  const isClientRoute = route === ROUTES.CLIENT_DASHBOARD || route.startsWith('/client/');
+
   const renderPage = () => {
-    if (bootLoading && [ROUTES.CLIENT_DASHBOARD, ROUTES.VALIDATOR_WORKBENCH, ROUTES.ADMIN_DASHBOARD].includes(route as never)) {
+    if (
+      bootLoading &&
+      (isClientRoute || route === ROUTES.VALIDATOR_WORKBENCH || route === ROUTES.ADMIN_DASHBOARD)
+    ) {
       return (
         <div className="container section" style={{ textAlign: 'center' }}>
           <span className="spinner" />
           <p style={{ marginTop: 12 }}>Verifying session...</p>
         </div>
       );
+    }
+
+    if (isClientRoute) {
+      if (!user) return <AuthPages mode="login" onNavigate={navigate} />;
+      if (user.role !== 'CLIENT' && user.role !== 'ADMIN') {
+        return (
+          <div className="container section">
+            <EmptyState
+              title="Client Portal Access Only"
+              description="Your current account does not hold a Client company role."
+              action={
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigate(ROUTES.VALIDATOR_WORKBENCH)}
+                >
+                  Go to Validator Workbench
+                </button>
+              }
+            />
+          </div>
+        );
+      }
+      return <ClientDashboard initialTab={resolveClientTab(route)} />;
     }
 
     switch (route) {
@@ -86,25 +168,6 @@ export const App: React.FC = () => {
       case ROUTES.REGISTER:
         return <AuthPages mode="register" onNavigate={navigate} />;
 
-      case ROUTES.CLIENT_DASHBOARD:
-        if (!user) return <AuthPages mode="login" onNavigate={navigate} />;
-        if (user.role !== 'CLIENT' && user.role !== 'ADMIN') {
-          return (
-            <div className="container section">
-              <EmptyState
-                title="Client Portal Access Only"
-                description="Your current account does not hold a Client company role."
-                action={
-                  <button type="button" className="btn btn-primary" onClick={() => navigate(ROUTES.VALIDATOR_WORKBENCH)}>
-                    Go to Validator Workbench
-                  </button>
-                }
-              />
-            </div>
-          );
-        }
-        return <ClientDashboard />;
-
       case ROUTES.VALIDATOR_WORKBENCH:
         if (!user) return <AuthPages mode="login" onNavigate={navigate} />;
         if (user.role !== 'VALIDATOR' && user.role !== 'ADMIN') {
@@ -114,7 +177,11 @@ export const App: React.FC = () => {
                 title="Validator Access Required"
                 description="This workspace is restricted to authorized Human Validators and Administrators."
                 action={
-                  <button type="button" className="btn btn-primary" onClick={() => navigate(ROUTES.CLIENT_DASHBOARD)}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => navigate(ROUTES.CLIENT_DASHBOARD)}
+                  >
                     Return to Client Dashboard
                   </button>
                 }
@@ -149,8 +216,10 @@ export const App: React.FC = () => {
   };
 
   return (
-    <Layout currentRoute={route} onNavigate={navigate}>
-      {renderPage()}
-    </Layout>
+    <AppErrorBoundary>
+      <Layout currentRoute={route} onNavigate={navigate}>
+        {renderPage()}
+      </Layout>
+    </AppErrorBoundary>
   );
 };
