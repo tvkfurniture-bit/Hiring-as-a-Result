@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, KeyRound, Lock, UserPlus } from 'lucide-react';
+import { ArrowLeft, Building2, CheckCircle2, KeyRound, Lock, Mail, ShieldCheck, UserPlus } from 'lucide-react';
 import { ROUTES } from '../config/constants';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 
 interface AuthPageProps {
   mode: 'login' | 'register';
@@ -15,6 +16,15 @@ export const AuthPages: React.FC<AuthPageProps> = ({ mode, onNavigate }) => {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
+
+  // Forgot Password Flow State
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
 
   // Register State
   const [companyName, setCompanyName] = useState('');
@@ -47,6 +57,52 @@ export const AuthPages: React.FC<AuthPageProps> = ({ mode, onNavigate }) => {
       showToast('error', err instanceof Error ? err.message : 'Sign in failed.');
     } finally {
       setLoginBusy(false);
+    }
+  };
+
+  const handleRequestResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotBusy(true);
+    try {
+      const res = await api.requestPasswordReset(forgotEmail);
+      showToast('info', res.message);
+      setForgotStep(2);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Unable to request reset code.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
+
+  const handleConfirmReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      showToast('error', 'New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      showToast('error', 'New passwords do not match.');
+      return;
+    }
+    setForgotBusy(true);
+    try {
+      const res = await api.confirmPasswordReset({
+        email: forgotEmail,
+        resetCode: resetCode.trim(),
+        newPassword
+      });
+      showToast('success', res.message);
+      setShowForgot(false);
+      setForgotStep(1);
+      setLoginEmail(forgotEmail);
+      setLoginPassword('');
+      setResetCode('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Password reset failed.');
+    } finally {
+      setForgotBusy(false);
     }
   };
 
@@ -86,72 +142,203 @@ export const AuthPages: React.FC<AuthPageProps> = ({ mode, onNavigate }) => {
       <div className="section">
         <div className="container" style={{ maxWidth: 460 }}>
           <div className="card" style={{ padding: 28 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <KeyRound size={22} color="#1D4ED8" />
-              <h1 style={{ fontSize: '1.5rem', margin: 0 }}>Sign In</h1>
-            </div>
-            <p style={{ fontSize: '0.9rem', marginBottom: 20 }}>
-              Access your Client Shortlist Room, Human Validator Workbench, or Admin Command Centre.
-            </p>
+            {showForgot ? (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <ShieldCheck size={24} color="#1D4ED8" />
+                  <h1 style={{ fontSize: '1.45rem', margin: 0 }}>Reset Password</h1>
+                </div>
+                <p style={{ fontSize: '0.88rem', color: 'var(--muted)', marginBottom: 20 }}>
+                  {forgotStep === 1
+                    ? 'Enter your account email to receive an 8-character verification code.'
+                    : `Enter the 8-character code sent to ${forgotEmail} and choose your new password.`}
+                </p>
 
-            <form onSubmit={handleLogin}>
-              <div className="form-group">
-                <label className="form-label" htmlFor="login-email">Email Address</label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  className="form-input"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  autoComplete="email"
-                />
+                {forgotStep === 1 ? (
+                  <form onSubmit={handleRequestResetCode}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="forgot-email">Account Email</label>
+                      <input
+                        id="forgot-email"
+                        type="email"
+                        required
+                        className="form-input"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        placeholder="you@company.com"
+                        autoComplete="email"
+                      />
+                    </div>
+
+                    <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={forgotBusy}>
+                      {forgotBusy ? <span className="spinner" /> : <Mail size={16} />}
+                      Send Verification Code
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleConfirmReset}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="reset-code">Verification Code *</label>
+                      <input
+                        id="reset-code"
+                        required
+                        className="form-input mono"
+                        style={{ letterSpacing: 2, textTransform: 'uppercase' }}
+                        value={resetCode}
+                        onChange={(e) => setResetCode(e.target.value.toUpperCase())}
+                        placeholder="8-CHAR CODE"
+                        maxLength={12}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="new-pwd">New Password (min 8 chars) *</label>
+                      <input
+                        id="new-pwd"
+                        type="password"
+                        required
+                        minLength={8}
+                        className="form-input"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="confirm-new-pwd">Confirm New Password *</label>
+                      <input
+                        id="confirm-new-pwd"
+                        type="password"
+                        required
+                        minLength={8}
+                        className="form-input"
+                        value={confirmNewPassword}
+                        onChange={(e) => setConfirmNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                    </div>
+
+                    <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={forgotBusy}>
+                      {forgotBusy ? <span className="spinner" /> : <CheckCircle2 size={16} />}
+                      Reset Password &amp; Continue
+                    </button>
+                  </form>
+                )}
+
+                <div style={{ marginTop: 18, textAlign: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForgot(false);
+                      setForgotStep(1);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--ink-secondary)',
+                      fontSize: '0.86rem',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6
+                    }}
+                  >
+                    <ArrowLeft size={14} /> Back to Sign In
+                  </button>
+                </div>
               </div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                  <KeyRound size={22} color="#1D4ED8" />
+                  <h1 style={{ fontSize: '1.5rem', margin: 0 }}>Sign In</h1>
+                </div>
+                <p style={{ fontSize: '0.9rem', marginBottom: 20 }}>
+                  Access your Client Shortlist Room, Human Validator Workbench, or Admin Command Centre.
+                </p>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="login-pwd">Password</label>
-                <input
-                  id="login-pwd"
-                  type="password"
-                  required
-                  className="form-input"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  autoComplete="current-password"
-                />
+                <form onSubmit={handleLogin}>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="login-email">Email Address</label>
+                    <input
+                      id="login-email"
+                      type="email"
+                      required
+                      className="form-input"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      autoComplete="email"
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label className="form-label" htmlFor="login-pwd" style={{ margin: 0 }}>Password</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotEmail(loginEmail);
+                          setShowForgot(true);
+                          setForgotStep(1);
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: 'var(--primary)',
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                          padding: 0
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <input
+                      id="login-pwd"
+                      type="password"
+                      required
+                      className="form-input"
+                      style={{ marginTop: 6 }}
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      autoComplete="current-password"
+                    />
+                  </div>
+
+                  <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loginBusy}>
+                    {loginBusy ? <span className="spinner" /> : <Lock size={16} />}
+                    Sign In
+                  </button>
+                </form>
+
+                <div
+                  style={{
+                    marginTop: 20,
+                    paddingTop: 16,
+                    borderTop: '1px solid var(--border)',
+                    fontSize: '0.86rem',
+                    textAlign: 'center'
+                  }}
+                >
+                  Need to hire 3 qualified candidates?{' '}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(ROUTES.REGISTER)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--primary)',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      padding: 0
+                    }}
+                  >
+                    Create a Company Account
+                  </button>
+                </div>
               </div>
-
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loginBusy}>
-                {loginBusy ? <span className="spinner" /> : <Lock size={16} />}
-                Sign In
-              </button>
-            </form>
-
-            <div
-              style={{
-                marginTop: 20,
-                paddingTop: 16,
-                borderTop: '1px solid var(--border)',
-                fontSize: '0.86rem',
-                textAlign: 'center'
-              }}
-            >
-              Need to hire 3 qualified candidates?{' '}
-              <button
-                type="button"
-                onClick={() => onNavigate(ROUTES.REGISTER)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--primary)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              >
-                Create a Company Account
-              </button>
-            </div>
+            )}
           </div>
         </div>
       </div>
