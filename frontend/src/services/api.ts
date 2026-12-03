@@ -154,9 +154,26 @@ export const api = {
   registerClient: (payload: Record<string, unknown>) =>
     apiCall<{ token: string; expiresAt: string; user: User; company: Company }>('auth.registerClient', payload),
   login: (payload: { email: string; password: string }) =>
-    apiCall<{ token: string; expiresAt: string; user: User; company: Company | null; notifications: AppNotification[] }>('auth.login', payload),
+    apiCall<{
+      token: string;
+      expiresAt: string;
+      user: User;
+      company: Company | null;
+      notifications: AppNotification[];
+      paymentInstructions?: string;
+    }>('auth.login', payload),
   logout: () => apiCall<{ loggedOut: boolean }>('auth.logout'),
-  me: () => apiCall<{ user: User; company: Company | null; notifications: AppNotification[] }>('auth.me'),
+  me: () =>
+    apiCall<{
+      user: User;
+      company: Company | null;
+      notifications: AppNotification[];
+      paymentInstructions?: string;
+    }>('auth.me'),
+  requestPasswordReset: (email: string) =>
+    apiCall<{ requested: boolean; message: string }>('auth.requestPasswordReset', { email }),
+  confirmPasswordReset: (payload: { email: string; resetCode: string; newPassword: string }) =>
+    apiCall<{ reset: boolean; message: string }>('auth.confirmPasswordReset', payload),
   updateProfile: (payload: Record<string, unknown>) =>
     apiCall<{ user: User; company: Company | null }>('auth.updateProfile', payload),
   markNotificationsRead: (notificationId?: string) =>
